@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Light graffiti</title>
+<meta name="claude:search" content="A phone toy that writes glowing words and pixel pictures in the air. Type a message or draw a picture, then sweep the phone for a long-exposure photo or wave it so people can read it by eye. A third tab uses a second phone as the long-exposure camera. Dusk-coloured, with a live preview of the light trail. Also known as light painting, air writing or a persistence-of-vision display.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600&family=Outfit:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#2b1230;--panel:#3c1b41;--line:#7d4f7c;--ink:#fff1e6;--soft:#e0bfd0;--hot:#ffe36e;--dark:#23082a}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+h1{font:600 clamp(34px,8vw,52px)/1.05 "Pixelify Sans",Outfit,sans-serif;margin:0}
+h2{font-size:20px;line-height:1.2;margin:0 0 8px}
+p{margin:0 0 12px;max-width:62ch}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 16px;border-radius:12px;border:1.5px solid var(--line);background:none;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--dark);border-color:var(--ink);font-weight:600}
+button.go{background:var(--hot);border-color:var(--hot);color:var(--dark);font-weight:600;font-size:20px;min-height:60px;width:100%;border-radius:16px}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+input[type=range]{width:100%;height:44px;accent-color:var(--hot);margin:0}
+input[type=text]{width:100%;font-size:24px;font-weight:600;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--dark)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.wrap{max-width:760px;margin:auto;padding:0 16px 48px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hero{position:relative}
+.hero canvas{display:block;width:100%;height:clamp(250px,42vh,360px)}
+.hero h1{position:absolute;left:max(16px,calc(50% - 364px));top:18px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0}
+.seg button{padding:8px 4px}
+.box{background:var(--panel);border-radius:18px;padding:16px;margin-bottom:12px}
+.box>*+*{margin-top:12px}
+.sw{width:44px;padding:0;border-radius:50%}
+.sw[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:3px}
+label{display:block}
+.note{color:var(--soft);margin-bottom:0}
+#grid{width:min(100%,336px);aspect-ratio:1;display:block;touch-action:none;border-radius:10px;cursor:crosshair}
+#msg{background:var(--hot);color:var(--dark);border-radius:12px;padding:12px 14px}
+</style>
+<div class="hero"><canvas id="hero" role="img" aria-label="Preview of your message as a trail of light behind a moving phone"></canvas><h1>Light graffiti</h1></div>
+<main class="wrap">
+  <div class="seg" id="mode">
+    <button data-v="cam">For a photo</button><button data-v="air">For the eye</button><button data-v="catch">Be the camera</button>
+  </div>
+  <p id="msg" role="status" hidden></p>
+
+  <section id="make">
+    <div class="box">
+      <div class="row" id="kind"><button data-v="text">Message</button><button data-v="pic">Picture</button></div>
+      <div id="textBox"><label for="text">Your message</label><input type="text" id="text" maxlength="24" autocomplete="off" spellcheck="false"></div>
+      <div id="picBox" hidden>
+        <p class="note">Draw with your finger, or start from one of these.</p>
+        <div class="row" id="presets" style="margin:10px 0"></div>
+        <canvas id="grid" width="336" height="336" aria-label="16 by 16 drawing grid"></canvas>
+      </div>
+      <div class="row" id="color" aria-label="Light colour"></div>
+    </div>
+
+    <div class="box" id="camBox">
+      <label for="secs">Sweep time: <b id="secsOut"></b></label>
+      <input type="range" id="secs" min="1" max="10" step="0.5">
+      <div>Which way will you sweep it?</div>
+      <div class="row" id="way"><button data-v="right">To my right</button><button data-v="left">To my left</button></div>
+      <p class="note" id="camNote"></p>
+    </div>
+
+    <div class="box" id="airBox" hidden>
+      <div>How should it follow your hand?</div>
+      <div class="row" id="sync"><button data-v="motion">Motion sensor</button><button data-v="beat">I follow a beat</button></div>
+      <div id="beatBox"><label for="beat">Time per swing: <b id="beatOut"></b></label><input type="range" id="beat" min="180" max="500" step="10"></div>
+      <div>Draw on</div>
+      <div class="row" id="both"><button data-v="yes">Both swings (brighter)</button><button data-v="no">One direction (sharper)</button></div>
+      <p class="note" id="airNote"></p>
+    </div>
+
+    <button class="go" id="go">Start</button>
+    <div style="margin-top:28px">
+      <h2 id="howT"></h2><p id="how"></p>
+      <p class="note">Set the phone to full brightness, turn off battery saver and go somewhere dark. Hold it upright with the screen facing the viewer. Waving it flashes quickly, so skip that around anyone with photosensitive epilepsy.</p>
+    </div>
+  </section>
+
+  <section id="catch" hidden>
+    <div class="box">
+      <h2>Catch a friend's light trail</h2>
+      <p>Lean this phone on something so it stays still, and press Open shutter just before they sweep. It keeps the brightest light seen at every point, like a long exposure.</p>
+      <video id="vid" playsinline muted hidden></video>
+      <canvas id="shot" width="1280" height="720" style="width:100%;height:auto;display:block;background:#12041a;border-radius:12px"></canvas>
+      <label for="expo">Shutter open for: <b id="expoOut"></b></label>
+      <input type="range" id="expo" min="3" max="20" step="1">
+      <button class="go" id="shoot">Turn on camera</button>
+      <div class="row"><button id="save" hidden>Save photo</button><button id="camOff" hidden>Turn camera off</button></div>
+      <img id="saved" alt="Your captured light trail" hidden style="max-width:100%;border-radius:12px">
+    </div>
+  </section>
+</main>
+
+<style>
+#stage{position:fixed;inset:0;background:#000;z-index:99;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#idle{position:absolute;inset:auto 0 0;padding:20px 16px max(28px,env(safe-area-inset-bottom));display:grid;gap:12px;text-align:center;color:#c9a3b8}
+#idle .row{justify-content:center}
+#count{position:absolute;inset:0;display:grid;place-items:center;font:600 120px "Pixelify Sans",sans-serif;color:#5a1320}
+</style>
+<div id="stage" hidden><canvas id="strip"></canvas><div id="count"></div>
+  <div id="idle" hidden><div id="idleT"></div>
+    <div class="row" id="tune"><button id="flip">Mirrored? Flip it</button><button id="less">Shift timing −</button><button id="more">Shift timing +</button></div>
+    <div class="row"><button id="again">Go again</button><button id="stop">Done</button></div>
+  </div>
+</div>
+
+<script>
+{
+const $=i=>document.getElementById(i), TAU=Math.PI*2;
+const iOS=/iP(hone|ad|od)/.test(navigator.userAgent);
+
+/* ---------- settings, remembered on this phone ---------- */
+const S={mode:'cam',kind:'text',text:'HELLO',color:'#ffffff',secs:3,way:'right',sync:'motion',beat:270,both:'yes',lead:40,flip:iOS,expo:6,pic:null};
+try{Object.assign(S,JSON.parse(localStorage.getItem('light-graffiti')||'{}'))}catch(e){}
+const keep=()=>{try{localStorage.setItem('light-graffiti',JSON.stringify(S))}catch(e){}};
+
+/* ---------- pictures: 16 x 16, one string per row ---------- */
+const PICS={
+Heart:['.##...##.','####.####','#########','#########','.#######.','..#####..','...###...','....#....'],
+Smiley:['..####..','.######.','##.##.##','##.##.##','########','#.####.#','.#....#.','..####..'],
+Star:['.....#.....','.....#.....','....###....','###########','.#########.','..#######..','...#####...','..#######..','..###.###..','.##.....##.'],
+Plane:['......#.......','.......##.....','#......###....','##......###...','##############','##############','##......###...','#......###....','.......##.....','......#.......'],
+Mug:['.##.##.##...','##########..','##########..','#########.#.','#.##.##.####','#.##.##.#..#','#.##.##.#..#','#.##.##.####','#########...','#########...']};
+const blank=()=>Array.from({length:16},()=>Array(16).fill(0));
+function centre(rows){const g=blank(),y0=(16-rows.length)>>1,x0=(16-rows[0].length)>>1;
+  rows.forEach((r,y)=>[...r].forEach((c,x)=>{if(c==='#')g[y+y0][x+x0]=1}));return g}
+if(!Array.isArray(S.pic)||S.pic.length!==16)S.pic=centre(PICS.Heart);
+function trimmed(){let a=16,b=-1,c=16,d=-1;S.pic.forEach((r,y)=>r.forEach((v,x)=>{if(v){a=Math.min(a,x);b=Math.max(b,x);c=Math.min(c,y);d=Math.max(d,y)}}));
+  return b<0?[[0]]:S.pic.slice(c,d+1).map(r=>r.slice(a,b+1))}
+
+/* ---------- tiny 3 x 5 letters for waving: few columns is all a screen can manage ---------- */
+const F={};
+('A 010 101 111 101 101|B 110 101 110 101 110|C 011 100 100 100 011|D 110 101 101 101 110|E 111 100 110 100 111|F 111 100 110 100 100|G 011 100 101 101 011|H 101 101 111 101 101|I 1 1 1 1 1|J 001 001 001 101 010|K 101 101 110 101 101|L 100 100 100 100 111|M 10001 11011 10101 10001 10001|N 1001 1101 1011 1001 1001|O 010 101 101 101 010|P 110 101 110 100 100|Q 010 101 101 110 011|R 110 101 110 101 101|S 011 100 010 001 110|T 111 010 010 010 010|U 101 101 101 101 111|V 101 101 101 101 010|W 10001 10001 10101 11011 10001|X 101 101 010 101 101|Y 101 101 010 010 010|Z 111 001 010 100 111|'+
+'Ä 101 000 010 111 101|Ö 101 000 111 101 111|Ü 101 000 101 101 111|ß 110 101 110 101 110|0 111 101 101 101 111|1 01 11 01 01 01|2 110 001 010 100 111|3 110 001 010 001 110|4 101 101 111 001 001|5 111 100 110 001 110|6 011 100 111 101 111|7 111 001 010 010 010|8 111 101 111 101 111|9 111 101 111 001 110|! 1 1 1 0 1|? 110 001 010 000 010|. 0 0 0 0 1|, 00 00 00 01 10|- 000 000 111 000 000|+ 000 010 111 010 000|: 0 1 0 1 0|\' 1 1 0 0 0|♥ 01010 11111 11111 01110 00100|☺ 01010 01010 00000 10001 01110').split('|').forEach(l=>{const p=l.split(' ');F[p[0]]=p.slice(1).map(r=>[...r].map(Number))});
+function glyphs(word){return [...word.replace(/ẞ/g,'ß')].map(c=>c==='ß'?c:c.toUpperCase()).map(c=>'❤💛💚💙💜🧡'.includes(c)?'♥':'🙂😀😊😃😄'.includes(c)?'☺':c).filter(c=>F[c])}
+/* split the message into pieces no wider than maxCols */
+function pieces(text,maxCols){const out=[];
+  for(const w of text.split(/\s+/)){let cur=[],n=0;
+    for(const c of glyphs(w)){const k=F[c][0].length;if(cur.length&&n+1+k>maxCols){out.push(cur);cur=[];n=0}n+=k+(cur.length?1:0);cur.push(c)}
+    if(cur.length)out.push(cur)}
+  return out.map(cs=>({label:cs.join(''),rows:[0,1,2,3,4].map(y=>cs.flatMap((c,i)=>i?[0,...F[c][y]]:F[c][y]))}))}
+const airFrames=maxCols=>S.kind==='pic'?[{label:'picture',rows:trimmed()}]:pieces(S.text,maxCols);
+
+/* columns one swing can hold: the hand covers 1.7 units, fastest at pi*frame/half */
+const fits=(half,frame)=>Math.max(3,Math.floor(1.7*half/(Math.PI*frame)));
+
+/* ---------- follow the hand: zero crossings of sideways acceleration are mid-swing ---------- */
+class Wave{
+  constructor(){this.c=[];this.state=0;this.p=null;this.z=0;this.plan=null;this.n=0}
+  add(t,a){
+    if(this.p&&a*this.p.a<0)this.z=this.p.t+(t-this.p.t)*this.p.a/(this.p.a-a);
+    this.p={t,a};
+    const s=Math.abs(a)>5?Math.sign(a):0;
+    if(!s||s===this.state)return;
+    if(this.state&&this.z){
+      if(this.c.length&&this.z-this.c[0].t>700)this.c=[];
+      this.c.unshift({t:this.z,dir:-s});this.c.length=Math.min(this.c.length,5)}
+    this.state=s}
+  at(now){
+    const c=this.c;
+    if(c.length<3||now-c[0].t>750){this.plan=null;return null}
+    if(!this.plan||now>this.plan.mid+this.plan.half/2){
+      const P=c.length>4?(c[0].t-c[4].t)/2:c[0].t-c[2].t;
+      if(P<200||P>1300)return null;
+      let mid=c[1].t+P,dir=c[1].dir;
+      while(now>mid+P/4){mid+=P/2;dir=-dir}
+      this.plan={mid,half:P/2,dir,n:++this.n}}
+    const q=this.plan;
+    return {...q,pos:q.dir*Math.sin(Math.PI*Math.max(-.5,Math.min(.5,(now-q.mid)/q.half)))}}
+}
+
+/* ---------- full-quality strip image for photos ---------- */
+const hue=u=>`hsl(${Math.round(u*300)} 100% 60%)`;
+function photoImage(){
+  const H=128,c=document.createElement('canvas'),x=c.getContext('2d');
+  if(S.kind==='pic'){const r=trimmed(),k=Math.max(4,Math.floor(H/r.length));c.width=r[0].length*k;c.height=r.length*k;
+    x.fillStyle='#fff';r.forEach((l,j)=>l.forEach((v,i)=>{if(v)x.fillRect(i*k,j*k,k,k)}))}
+  else{const font='900 120px Outfit,"Arial Black",system-ui,sans-serif',t=S.text.trim()||' ';x.font=font;
+    const m=x.measureText(t),up=m.actualBoundingBoxAscent||90,dn=m.actualBoundingBoxDescent||0,l=m.actualBoundingBoxLeft||0;
+    c.width=Math.min(4000,Math.max(8,Math.ceil(l+Math.max(m.width,m.actualBoundingBoxRight||0))+4));c.height=Math.max(40,Math.ceil(up+dn)+4);
+    x.font=font;x.fillStyle=S.color==='rainbow'?'#fff':S.color;x.fillText(t,l+2,up+2)}
+  if(S.kind==='pic'||S.color==='rainbow'){x.globalCompositeOperation='source-in';
+    if(S.color==='rainbow'){const g=x.createLinearGradient(0,0,c.width,0);for(let i=0;i<=6;i++)g.addColorStop(i/6,hue(i/6));x.fillStyle=g}else x.fillStyle=S.color;
+    x.fillRect(0,0,c.width,c.height)}
+  return c}
+let img=photoImage();
+
+/* ---------- measured frame time ---------- */
+let frame=1000/60;
+function measure(){return new Promise(done=>{const d=[];let last=0;const f=t=>{if(last)d.push(t-last);last=t;d.length<30?requestAnimationFrame(f):(d.sort((a,b)=>a-b),frame=Math.max(4,d[15]),done())};requestAnimationFrame(f)})}
+
+/* ---------- preview scene ---------- */
+const hero=$('hero'),hx=hero.getContext('2d'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function drawHero(t){
+  const r=devicePixelRatio||1,W=hero.clientWidth,H=hero.clientHeight;if(!W)return;
+  if(hero.width!==Math.round(W*r)||hero.height!==Math.round(H*r)){hero.width=Math.round(W*r);hero.height=Math.round(H*r)}
+  hx.setTransform(r,0,0,r,0,0);
+  let g=hx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2b1230');g.addColorStop(.6,'#7a2850');g.addColorStop(.9,'#e2703f');hx.fillStyle=g;hx.fillRect(0,0,W,H);
+  /* rooftops */
+  hx.fillStyle='#4d1b43';for(let i=0;i*74<W+74;i++){const x=i*74-20,h=34+(i*37%26);hx.beginPath();hx.moveTo(x,H);hx.lineTo(x,H-h);hx.lineTo(x+37,H-h-24);hx.lineTo(x+74,H-h);hx.lineTo(x+74,H);hx.fill()}
+  hx.fillStyle='#2b1230';for(let i=0;i*110<W+110;i++){const x=i*110-50,h=20+(i*53%18);hx.beginPath();hx.moveTo(x,H);hx.lineTo(x,H-h);hx.lineTo(x+55,H-h-20);hx.lineTo(x+110,H-h);hx.lineTo(x+110,H);hx.fill()}
+  hx.fillStyle='#ffc45e';for(let i=0;i*110<W;i+=2)hx.fillRect(i*110+4,H-15,8,9);
+  /* light trail */
+  const air=S.mode==='air';let src=img,p,right=S.way==='left';
+  if(air){const fr=airFrames(fits(250,frame)),k=fr.length?fr[Math.floor(t/2400)%fr.length]:{rows:[[0]]};
+    src=document.createElement('canvas');src.width=k.rows[0].length*12;src.height=k.rows.length*12;const x=src.getContext('2d');
+    k.rows.forEach((l,j)=>l.forEach((v,i)=>{if(v){x.fillStyle=S.color==='rainbow'?hue(i/l.length):S.color;x.fillRect(i*12,j*12+1,12,10)}}))}
+  let h=Math.min(H*.34,120),w=h*src.width/src.height*(air?1.35:1);if(w>W*.8){h*=W*.8/w;w=W*.8}
+  const x0=(W-w)/2,y0=H*.32+(H*.34-h)/2;
+  if(air){p=.5-.5*Math.cos(t/220);if(still)p=1}
+  else{const c=(t%(S.secs*1000+1600))/(S.secs*1000);p=still?1:Math.min(1,c);if(!right)p=1-p}
+  hx.save();hx.shadowBlur=18*r;hx.shadowColor=S.color==='rainbow'?'#ff9ad5':S.color;
+  if(air)hx.drawImage(src,x0,y0,w,h);
+  else{hx.beginPath();if(right)hx.rect(0,0,x0+w*p,H);else hx.rect(x0+w*p,0,W,H);hx.clip();hx.drawImage(src,x0,y0,w,h)}
+  hx.restore();
+  /* phone */
+  const ph=h*1.18,pw=ph*.5,px=x0+w*p;hx.fillStyle='#14061a';hx.beginPath();hx.roundRect?hx.roundRect(px-pw/2,y0-h*.09,pw,ph,pw*.16):hx.rect(px-pw/2,y0-h*.09,pw,ph);hx.fill();hx.strokeStyle='#a56a92';hx.lineWidth=1.5;hx.stroke();
+  const sx=Math.max(0,Math.min(src.width-1,Math.floor(p*src.width)));hx.drawImage(src,sx,0,1,src.height,px-3,y0,6,h);
+}
+if(still)setInterval(()=>{if($('stage').hidden)drawHero(0)},500);
+else{const loop=t=>{if($('stage').hidden&&scrollY<400)drawHero(t);requestAnimationFrame(loop)};requestAnimationFrame(loop)}
+
+/* ---------- controls ---------- */
+const COLORS={White:'#ffffff',Yellow:'#ffd21f',Red:'#ff2a2a',Pink:'#ff3fb4',Blue:'#3f7bff',Cyan:'#2ff3ff',Green:'#35ff4e',Rainbow:'rainbow'};
+$('color').innerHTML=Object.entries(COLORS).map(([n,v])=>`<button class="sw" data-v="${v}" aria-label="${n}" style="background:${v==='rainbow'?'conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red)':v}"></button>`).join('');
+$('presets').innerHTML=[...Object.keys(PICS),'Clear'].map(n=>`<button data-p="${n}">${n}</button>`).join('');
+for(const id of['mode','kind','color','way','sync','both'])$(id).onclick=e=>{const b=e.target.closest('button');if(b){S[id]=b.dataset.v;say('');refresh()}};
+$('text').value=S.text;$('text').oninput=e=>{S.text=e.target.value;refresh()};
+for(const id of['secs','beat','expo']){$(id).value=S[id];$(id).oninput=e=>{S[id]=+e.target.value;refresh()}}
+$('presets').onclick=e=>{const n=e.target.dataset.p;if(n){S.pic=PICS[n]?centre(PICS[n]):blank();refresh()}};
+const gr=$('grid'),gx=gr.getContext('2d');let pen=null;
+const cell=e=>{const b=gr.getBoundingClientRect();return[Math.floor((e.clientX-b.left)/b.width*16),Math.floor((e.clientY-b.top)/b.height*16)]};
+const dot=e=>{const[x,y]=cell(e);if(S.pic[y]&&x>=0&&x<16&&S.pic[y][x]!==pen){S.pic[y][x]=pen;refresh()}};
+gr.onpointerdown=e=>{const[x,y]=cell(e);if(!S.pic[y])return;try{gr.setPointerCapture(e.pointerId)}catch(_){}pen=S.pic[y][x]?0:1;dot(e)};
+gr.onpointermove=e=>{if(pen!==null)dot(e)};gr.onpointerup=gr.onpointercancel=()=>{pen=null};
+function say(t){$('msg').textContent=t;$('msg').hidden=!t}
+function refresh(){
+  keep();
+  for(const id of['mode','kind','color','way','sync','both'])for(const b of $(id).querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.v===S[id]);
+  const cam=S.mode==='cam',air=S.mode==='air';
+  $('make').hidden=S.mode==='catch';$('catch').hidden=S.mode!=='catch';
+  $('camBox').hidden=!cam;$('airBox').hidden=!air;$('beatBox').hidden=S.sync!=='beat';
+  $('textBox').hidden=S.kind!=='text';$('picBox').hidden=S.kind!=='pic';
+  $('secsOut').textContent=S.secs+' s';$('beatOut').textContent=(S.beat/1000).toFixed(2)+' s';$('expoOut').textContent=S.expo+' s';
+  img=photoImage();
+  const cm=Math.round(14*img.width/img.height/5)*5||5;
+  $('camNote').textContent=`For natural proportions, sweep about ${cm} cm in those ${S.secs} seconds. That is ${cm/S.secs>90?'quite fast, so give it more time':'a pace of roughly '+Math.max(1,Math.round(cm/S.secs))+' cm per second'}.`;
+  const n=fits(S.sync==='beat'?S.beat:250,frame),hz=Math.round(1000/frame),fr=airFrames(n);
+  $('airNote').textContent=S.kind==='pic'
+    ?`This page runs at ${hz} Hz here, enough for about ${n} columns per swing. Your picture is ${fr[0].rows[0].length} wide${fr[0].rows[0].length>n?', so it will lose detail. It will look right in a photo.':', so it fits.'}`
+    :fr.length?`This page runs at ${hz} Hz here, so one swing holds only a few letters. Your message will appear as: ${fr.map(f=>f.label).join(' · ')}`:'Waving uses its own small alphabet, and none of these characters are in it.';
+  $('howT').textContent=cam?'Taking the photo':'Waving it';
+  $('how').textContent=cam
+    ?'Prop up a camera with a long exposure (night or pro mode, or another phone on “Be the camera”). Press Start: three short beeps, then a long one. Open the shutter during the short beeps and start sweeping on the long one, steadily and in a straight line, until the next beep.'
+    :S.sync==='motion'?'Press Start and wave the phone side to side, as you would at a concert, about two full waves a second. After a couple of swings the letters lock on. Hold still to get the controls back.'
+    :'Press Start and hold the phone out to your right, screen facing away from you. Each click marks the end of a swing, so reach the turning point on every click. Tap twice to stop.';
+  gx.fillStyle='#23082a';gx.fillRect(0,0,336,336);S.pic.forEach((l,y)=>l.forEach((v,x)=>{gx.fillStyle=v?(S.color==='rainbow'?hue(x/16):S.color):'#3c1b41';gx.fillRect(x*21+1,y*21+1,19,19)}));
+}
+refresh();measure().then(refresh);document.fonts?.ready.then(refresh);
+
+/* ---------- stage: sound, buzz, wake lock ---------- */
+const st=$('strip'),sx=st.getContext('2d',{alpha:false});let ac=null,run=0,lock=null;
+function beep(ms,f=880){try{const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime;o.frequency.value=f;v.gain.setValueAtTime(.25,t);v.gain.exponentialRampToValueAtTime(.001,t+ms/1000);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+ms/1000)}catch(e){}try{navigator.vibrate?.(Math.min(ms,80))}catch(e){}}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function open(){
+  $('stage').hidden=false;$('idle').hidden=true;$('count').textContent='';
+  try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+  try{$('stage').requestFullscreen?.({navigationUI:'hide'})?.catch(()=>{})}catch(e){}
+  try{navigator.wakeLock?.request('screen').then(l=>{lock=l;if($('stage').hidden)l.release()}).catch(()=>{})}catch(e){}
+  size()}
+function size(){st.width=innerWidth;st.height=innerHeight;black()}
+const black=()=>{sx.fillStyle='#000';sx.fillRect(0,0,st.width,st.height)};
+addEventListener('resize',()=>{if(!$('stage').hidden)size()});
+function close(){run++;removeEventListener('devicemotion',onMove);$('stage').hidden=true;lock?.release?.().catch(()=>{});lock=null;try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}}
+$('stop').onclick=close;
+
+/* photo: play the picture one column at a time while the phone travels */
+async function runCam(){
+  const me=++run;$('idle').hidden=true;$('tune').hidden=true;$('again').hidden=false;black();
+  for(let i=3;i;i--){$('count').textContent=i;beep(120);await wait(900);if(me!==run)return}
+  $('count').textContent='';await wait(60);if(me!==run)return;beep(400,1320);
+  const t0=performance.now(),T=S.secs*1000,w=Math.max(8,Math.round(st.width/14));
+  const f=()=>{if(me!==run)return;const u=(performance.now()-t0)/T;black();
+    if(u>=1){beep(200,660);setTimeout(()=>{if(me===run){$('idleT').textContent='Close the shutter and have a look.';$('idle').hidden=false}},1500);return}
+    /* sweeping to the holder's right is right-to-left for the camera */
+    const v=S.way==='right'?1-u:u,c=Math.min(img.width-1,Math.max(0,Math.floor(v*img.width)));
+    sx.drawImage(img,c,0,1,img.height,(st.width-w)/2,0,w,st.height);requestAnimationFrame(f)};
+  requestAnimationFrame(f)}
+
+/* eye: show the column that belongs where the phone is now */
+let wave=new Wave(),got=0;
+function onMove(e){const a=e.acceleration&&e.acceleration.x!=null?e.acceleration:e.accelerationIncludingGravity;if(!a||a.x==null){why.empty++;return}
+  got++;const n=performance.now(),t=Math.abs(n-e.timeStamp)<150?e.timeStamp:n;wave.add(t,S.flip?-a.x:a.x)}
+function runAir(){
+  const me=++run,beat=S.sync==='beat',t0=performance.now()+2000;let frames=null,base=0,turn=0,lastSeen=0;
+  $('tune').hidden=beat;$('again').hidden=true;
+  $('idleT').textContent='Wave me side to side';$('idle').hidden=beat;
+  if(beat)$('count').textContent='…';
+  const f=()=>{if(me!==run)return;
+    const now=performance.now()+frame/2;let q=null;
+    if(beat){const k=Math.round((now-t0)/S.beat);
+      if(k>=0){$('count').textContent='';const dir=k%2?-1:1;q={n:k+1,dir,half:S.beat,pos:dir*Math.sin(Math.PI*((now-t0)/S.beat-k))};if(q.n!==turn)beep(25,1500)}}
+    else q=wave.at(now+S.lead);
+    black();
+    if(q){lastSeen=now;if(!beat)$('idle').hidden=true;
+      if(q.n!==turn){turn=q.n;
+        /* six swings per piece, one dark swing between; refit when the message restarts */
+        if(!frames||turn-base>=frames.length*7){frames=airFrames(fits(q.half,frame));base=turn}}
+      const i=turn-base,k=frames[Math.floor(i/7)],W=.85;
+      if(k&&(frames.length===1||i%7<6)&&(S.both==='yes'||q.dir>0)&&Math.abs(q.pos)<W){
+        const cols=k.rows[0].length,c=Math.min(cols-1,Math.floor((q.pos/W+1)/2*cols)),h=st.height/k.rows.length,w=st.width*.16;
+        sx.fillStyle=S.color==='rainbow'?hue(c/cols):S.color;
+        k.rows.forEach((r,y)=>{if(r[c])sx.fillRect((st.width-w)/2,y*h+h*.06,w,h*.88)})}}
+    else if(!beat&&now-lastSeen>900)$('idle').hidden=false;
+    requestAnimationFrame(f)};
+  requestAnimationFrame(f)}
+$('flip').onclick=()=>{S.flip=!S.flip;wave=new Wave();keep();$('idleT').textContent='Flipped. Wave again.'};
+const shift=d=>{S.lead=Math.max(-60,Math.min(160,S.lead+d));keep();$('idleT').textContent=`Timing ${S.lead} ms. Adjust until the left and right swings overlap.`};
+$('less').onclick=()=>shift(-10);$('more').onclick=()=>shift(10);
+$('again').onclick=runCam;
+let tap=0;$('stage').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const n=Date.now();if(n-tap<400&&(S.sync==='beat'||S.mode==='cam'))close();tap=n});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('stage').hidden)close()});
+
+/* ---------- permission for the motion sensor ---------- */
+/* Allowing the sensor on claude.ai reloads the page, so leave a note and pick up from it.
+   Whether it works is judged by real sensor events, never by what the permission says. */
+const mark=v=>{try{v?localStorage.setItem('light-graffiti-asked',Date.now()):localStorage.removeItem('light-graffiti-asked')}catch(e){}try{location.hash=v?'wave':''}catch(e){}};
+let asked=false;
+try{asked=Date.now()-(+localStorage.getItem('light-graffiti-asked')||0)<120000}catch(e){}
+if(location.hash==='#wave')asked=true;
+if(asked){S.mode='air';S.sync='motion';refresh();say('Almost there: the page had to reload to switch on the motion sensor. Press Start once more.');$('go').textContent='Start waving'}
+let perms=null;const permsReady=(async()=>{try{perms=await window.claude?.use?.('permissions')}catch(e){}})();
+const why={};
+async function listen(){
+  why.ask='none';
+  if(typeof DeviceMotionEvent.requestPermission==='function'){try{why.ask=await DeviceMotionEvent.requestPermission()}catch(e){why.ask=e.name}}
+  /* a refusal here is not final on Android, so listen for movement regardless */
+  why.empty=0;
+  wave=new Wave();got=0;addEventListener('devicemotion',onMove);
+  for(let i=0;i<25&&!got;i++)await wait(100);
+  why.events=got;
+  if(!got)removeEventListener('devicemotion',onMove);
+  return got>0}
+async function motionReady(){
+  if(!('DeviceMotionEvent'in window))return false;
+  if(await listen()){asked=false;mark(false);return true}
+  if(asked){asked=false;mark(false);return false}
+  await Promise.race([permsReady,wait(4000)]);
+  why.host=perms?'yes':'no';
+  if(!perms)return false;
+  mark(true);say('Allow motion if you are asked. The page then reloads once.');
+  try{why.req=JSON.stringify(await perms.request(['motion']))}catch(e){why.req=e.name+' '+(e.code||e.message||'');mark(false);return false}
+  await wait(1500);
+  const ok=await listen();mark(false);return ok}
+async function reason(){
+  let state='-',allow='-';
+  try{state=JSON.stringify(await perms.state('motion'))}catch(e){}
+  try{const f=document.featurePolicy;if(f)allow=f.allowsFeature('accelerometer')&&f.allowsFeature('gyroscope')?'yes':'no'}catch(e){}
+  const pc=!navigator.maxTouchPoints,framed=self!==top;
+  const t=!isSecureContext?'Browsers only share the motion sensor with https pages, and this is not one.'
+    :pc?'This looks like a computer, which has no motion sensor. Open the page on your phone.'
+    :framed&&(allow==='no'||/unavailable/.test(state))?'claude.ai is not passing the motion sensor on to this page. The same file on your own https address avoids that.'
+    :why.ask==='denied'?(framed?'The browser is refusing the motion sensor to this page while it sits inside another site. Check that site’s “Motion sensors” permission, or open this page from its own https address.':'The browser is refusing the motion sensor. Tap the icon beside the address, open Permissions, and allow Motion sensors.')
+    :'The browser accepted the request but sent no movement. Look for a “Motion sensors” switch in its site settings.';
+  return `${t} I switched to the beat for now. (Details: ask ${why.ask??'-'}, events ${why.events??'-'}, empty ${why.empty??'-'}, allowed ${allow}, host ${why.host??'-'}, state ${state}, request ${why.req??'-'})`}
+$('go').onclick=async()=>{
+  if(S.mode==='cam')say('');
+  if(S.mode==='cam'){open();return runCam()}
+  if(S.sync==='motion'){
+    $('go').disabled=true;const ok=await motionReady();$('go').disabled=false;
+    if(!ok){S.sync='beat';refresh();say(await reason());$('msg').scrollIntoView({block:'center'});return}}
+  say('');$('go').textContent='Start';open();runAir()};
+
+/* ---------- be the camera ---------- */
+const shot=$('shot'),cx=shot.getContext('2d'),vid=$('vid');let stream=null,exposing=false,seeing=false,stopAt=0;
+function camOff(){stream?.getTracks().forEach(t=>t.stop());stream=null;exposing=false;$('shoot').textContent='Turn on camera';$('camOff').hidden=true}
+$('camOff').onclick=camOff;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)camOff()});
+function look(){
+  if(!stream||!seeing)return;
+  if(vid.videoWidth){
+    if(shot.width!==vid.videoWidth||shot.height!==vid.videoHeight){shot.width=vid.videoWidth;shot.height=vid.videoHeight}
+    cx.globalCompositeOperation=exposing?'lighten':'source-over';cx.drawImage(vid,0,0);cx.globalCompositeOperation='source-over'}
+  if(exposing){const left=(stopAt-performance.now())/1000;$('shoot').textContent=left>0?`Close shutter (${Math.ceil(left)} s)`:'';if(left<=0)shut()}
+  requestAnimationFrame(look)}
+function shut(){exposing=false;seeing=false;$('shoot').textContent='Take another';$('save').hidden=false}
+$('shoot').onclick=async()=>{
+  say('');
+  if(exposing)return shut();
+  if(stream&&seeing){cx.fillStyle='#000';cx.fillRect(0,0,shot.width,shot.height);exposing=true;stopAt=performance.now()+S.expo*1000;return}
+  if(!stream){
+    if(!navigator.mediaDevices?.getUserMedia)return say('No camera available here. This needs a normal browser and an https address.');
+    try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}})}
+    catch(e){return say(e.name==='NotFoundError'?'This device has no camera.':'The camera was not allowed here. If you are in the Claude app, open this page in your phone’s browser.')}
+    const tr=stream.getVideoTracks()[0];try{const c=tr.getCapabilities?.();if(c?.exposureCompensation)await tr.applyConstraints({advanced:[{exposureCompensation:c.exposureCompensation.min/2}]})}catch(e){}
+    vid.srcObject=stream;try{await vid.play()}catch(e){}}
+  $('save').hidden=true;$('saved').hidden=true;$('camOff').hidden=false;seeing=true;$('shoot').textContent='Open shutter';look()};
+$('save').onclick=()=>shot.toBlob(async b=>{
+  if(!b)return;const name='light-graffiti.jpg';
+  if(window.claude?.use){try{const d=await window.claude.use('downloads');if(d){await d.save({filename:name,data:b});return}}catch(e){}
+    $('saved').src=URL.createObjectURL(b);$('saved').hidden=false;say('Press and hold the picture at the bottom to save it.');return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()},'image/jpeg',.92);
+}
+</script>
+</body>
+</html>
